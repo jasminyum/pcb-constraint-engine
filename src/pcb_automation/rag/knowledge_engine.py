@@ -233,7 +233,7 @@ class ChromaStore:
         for text, meta, vector in zip(documents, metadatas, embeddings):
             if not text or not meta:
                 continue
-            values = [float(item) for item in list(vector or [])]
+            values = [float(item) for item in (list(vector) if vector is not None else [])]
             rows.append(
                 (
                     Passage(
