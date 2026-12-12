@@ -81,12 +81,12 @@ _INTERFACE_COLUMNS = [
 
 
 def main() -> None:
-    st.set_page_config(page_title="PCB standards cockpit", layout="wide")
+    st.set_page_config(page_title="BoardSpec", layout="wide")
     _init_state()
     _apply_queued_design()
     _apply_queued_config()
     inject_theme()
-    st.title("PCB standards cockpit")
+    st.title("BoardSpec")
     st.caption(
         "Team profiles, IPC-2221C rules, and IEC 62368-1 comparison. "
         "The rule engine still calculates every clearance and trace width."
