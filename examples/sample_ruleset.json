@@ -1,0 +1,107 @@
+{
+  "schema_version": "1.0.0",
+  "units": "mm",
+  "meta": {
+    "project_name": "Sample High Speed Board",
+    "pcb_type": "high_speed_digital",
+    "manufacturer": "JLCPCB",
+    "notes": "Phase 1 sample. Lengths are millimetres; the exporter writes mils."
+  },
+  "stackup": {
+    "layer_count": 4,
+    "layers": [
+      { "index": 1, "name": "Top", "function": "HighSpeed", "copper_weight_oz": 1 },
+      { "index": 2, "name": "GND", "function": "GND", "copper_weight_oz": 1 },
+      { "index": 3, "name": "Power", "function": "Power", "copper_weight_oz": 1 },
+      { "index": 4, "name": "Bottom", "function": "Signal", "copper_weight_oz": 1 }
+    ]
+  },
+  "net_classes": [
+    { "name": "Mains_HV", "nets": ["L", "N"] },
+    { "name": "SELV_LV", "nets": ["VCC_3V3", "GND"] },
+    { "name": "Mains_HighCurrent", "nets": ["VBUS"] }
+  ],
+  "diff_pair_classes": [
+    { "name": "usbdiff", "pairs": ["USB_DP"] }
+  ],
+  "layer_classes": [
+    { "name": "HighSpeed_Layers", "layers": ["Top", "Bottom"] }
+  ],
+  "rules": [
+    {
+      "kind": "Clearance",
+      "name": "Clearance_Isolation_Barrier",
+      "enabled": true,
+      "priority": 1,
+      "comment": "",
+      "unique_id": "GJLUJTDS",
+      "scope": {
+        "net_scope": "DifferentNets",
+        "layer_kind": "SameLayer",
+        "scope1": { "kind": "net_class", "name": "Mains_HV" },
+        "scope2": { "kind": "net_class", "name": "SELV_LV" }
+      },
+      "constraints": {
+        "gap": 8.0,
+        "generic_clearance": 8.0,
+        "ignore_pad_to_pad_clearance_in_footprint": false,
+        "object_clearances": ""
+      }
+    },
+    {
+      "kind": "Clearance",
+      "name": "Clearance_All",
+      "enabled": true,
+      "priority": 2,
+      "comment": "",
+      "unique_id": "CLRALLAA",
+      "scope": {
+        "net_scope": "DifferentNets",
+        "scope1": { "kind": "all" },
+        "scope2": { "kind": "all" }
+      },
+      "constraints": { "gap": 0.2 }
+    },
+    {
+      "kind": "Width",
+      "name": "Width_HighCurrent",
+      "enabled": true,
+      "priority": 1,
+      "comment": "high current routing rule",
+      "unique_id": "OEXSXOJO",
+      "scope": {
+        "net_scope": "AnyNet",
+        "scope1": { "kind": "net_class", "name": "Mains_HighCurrent" },
+        "scope2": { "kind": "all" }
+      },
+      "constraints": {
+        "min_width": 0.25,
+        "preferred_width": 4.0,
+        "max_width": 8.0,
+        "impedance": { "min_ohm": 50, "preferred_ohm": 50, "max_ohm": 50 }
+      }
+    },
+    {
+      "kind": "DiffPairsRouting",
+      "name": "DiffPairsRouting",
+      "enabled": true,
+      "priority": 1,
+      "comment": "",
+      "unique_id": "CEIAXSHY",
+      "scope": {
+        "net_scope": "AnyNet",
+        "scope1": { "kind": "diff_pair_class", "name": "usbdiff" },
+        "scope2": { "kind": "all" }
+      },
+      "constraints": {
+        "min_gap": 0.15,
+        "preferred_gap": 0.18,
+        "max_gap": 0.25,
+        "min_width": 0.2,
+        "preferred_width": 0.23,
+        "max_width": 0.3,
+        "max_uncoupled_length": 5.0
+      }
+    }
+  ]
+}

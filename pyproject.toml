@@ -1,0 +1,19 @@
+[project]
+name = "pcb-automation"
+version = "0.4.0"
+description = "PCB layer-stack and Altium Designer design-rule automation"
+requires-python = ">=3.10"
+dependencies = [
+    "streamlit>=1.67",
+    "pandas>=2.0",
+    "google-genai>=1.0",
+    "chromadb>=0.5",
+    "pypdf>=5.0",
+]
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+where = ["src"]

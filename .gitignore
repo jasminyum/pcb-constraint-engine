@@ -1,0 +1,16 @@
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+venv/
+*.egg-info/
+.eggs/
+dist/
+build/
+output/
+.env
+chroma_db/
+
+.vs/
+.cursor/
+.cursorrules

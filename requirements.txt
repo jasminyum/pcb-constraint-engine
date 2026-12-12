@@ -1,0 +1,7 @@
+streamlit>=1.67
+pandas>=2.0
+google-genai>=1.0
+chromadb>=0.5
+pypdf>=5.0
+
+-e .

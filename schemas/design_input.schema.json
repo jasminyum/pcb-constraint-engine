@@ -1,0 +1,90 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://pcb-automation.local/schemas/design_input.schema.json",
+  "title": "PCB automation design input",
+  "description": "Phase 2 request. Lengths use units. AC voltages are RMS and are converted to peak before IPC-2221 Table 6-1.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "pcb_type"],
+  "properties": {
+    "schema_version": { "type": "string", "pattern": "^1\\.0\\.\\d+$" },
+    "units": { "type": "string", "enum": ["mm", "mil"] },
+    "project_name": { "type": "string" },
+    "pcb_type": {
+      "type": "string",
+      "enum": ["high_speed_digital", "power_electronics", "rf", "mixed_signal", "general"]
+    },
+    "manufacturer": { "type": "string", "minLength": 1 },
+    "notes": { "type": "string" },
+    "temperature_rise_c": { "type": "number", "exclusiveMinimum": 0 },
+    "altitude_m": { "type": "number", "minimum": 0 },
+    "spacing_profile": {
+      "type": "string",
+      "enum": ["external_uncoated", "polymer_coating", "conformal_coating", "internal"]
+    },
+    "copper_oz": { "type": "number", "exclusiveMinimum": 0 },
+    "inner_copper_oz": { "type": "number", "exclusiveMinimum": 0 },
+    "layer_count": { "type": "integer", "minimum": 2 },
+    "voltages": { "type": "array", "items": { "$ref": "#/$defs/voltage" } },
+    "currents": { "type": "array", "items": { "$ref": "#/$defs/current" } },
+    "interfaces": { "type": "array", "items": { "$ref": "#/$defs/interface" } },
+    "fabrication": { "$ref": "#/$defs/fabrication" },
+    "impedance": { "$ref": "#/$defs/impedance" }
+  },
+  "$defs": {
+    "voltage": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "kind", "volts"],
+      "properties": {
+        "name": { "type": "string", "pattern": "^[A-Za-z][A-Za-z0-9_]*$" },
+        "kind": { "type": "string", "enum": ["mains_hv", "selv"] },
+        "volts": { "type": "number", "minimum": 0 },
+        "waveform": { "type": "string", "enum": ["dc", "ac_rms"] },
+        "nets": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "current": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["net_class", "current_a"],
+      "properties": {
+        "net_class": { "type": "string", "pattern": "^[A-Za-z][A-Za-z0-9_]*$" },
+        "current_a": { "type": "number", "exclusiveMinimum": 0 },
+        "nets": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "interface": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["family", "diff_pair_class"],
+      "properties": {
+        "family": { "type": "string" },
+        "diff_pair_class": { "type": "string", "pattern": "^[A-Za-z][A-Za-z0-9_]*$" },
+        "target_diff_ohm": { "type": "number", "exclusiveMinimum": 0 },
+        "max_uncoupled_length": { "type": "number", "minimum": 0 },
+        "pairs": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "fabrication": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "min_trace": { "type": "number", "exclusiveMinimum": 0 },
+        "min_clearance": { "type": "number", "exclusiveMinimum": 0 },
+        "max_layers": { "type": "integer", "minimum": 2 }
+      }
+    },
+    "impedance": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "er": { "type": "number", "exclusiveMinimum": 1 },
+        "dielectric_height": { "type": "number", "exclusiveMinimum": 0 },
+        "plane_spacing": { "type": "number", "exclusiveMinimum": 0 },
+        "structure": { "type": "string", "enum": ["microstrip", "stripline"] },
+        "preset": { "type": "string" }
+      }
+    }
+  }
+}

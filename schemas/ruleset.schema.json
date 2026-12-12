@@ -1,0 +1,192 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://pcb-automation.local/schemas/ruleset.schema.json",
+  "title": "PCB automation rule set",
+  "description": "Approved stackup, class lists, and design rules. Lengths use the document units. Impedance is ohms. The .RUL exporter converts lengths to mils.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "units", "rules"],
+  "properties": {
+    "schema_version": {
+      "type": "string",
+      "pattern": "^1\\.0\\.\\d+$"
+    },
+    "units": {
+      "type": "string",
+      "enum": ["mm", "mil"]
+    },
+    "meta": { "$ref": "#/$defs/meta" },
+    "stackup": { "$ref": "#/$defs/stackup" },
+    "net_classes": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/netClass" }
+    },
+    "diff_pair_classes": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/diffPairClass" }
+    },
+    "layer_classes": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/layerClass" }
+    },
+    "rules": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/rule" }
+    }
+  },
+  "$defs": {
+    "meta": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "project_name": { "type": "string" },
+        "pcb_type": {
+          "type": "string",
+          "enum": ["high_speed_digital", "power_electronics", "rf", "mixed_signal", "general"]
+        },
+        "manufacturer": { "type": "string", "minLength": 1 },
+        "notes": { "type": "string" }
+      }
+    },
+    "stackup": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["layer_count", "layers"],
+      "properties": {
+        "layer_count": { "type": "integer", "minimum": 2 },
+        "layers": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/stackupLayer" }
+        }
+      }
+    },
+    "stackupLayer": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["index", "name", "function"],
+      "properties": {
+        "index": { "type": "integer", "minimum": 1 },
+        "name": { "$ref": "#/$defs/identifier" },
+        "function": {
+          "type": "string",
+          "enum": ["HighSpeed", "Power", "GND", "Signal"]
+        },
+        "copper_weight_oz": { "type": "number", "exclusiveMinimum": 0 },
+        "thickness": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "Copper thickness in the document units."
+        }
+      }
+    },
+    "netClass": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name"],
+      "properties": {
+        "name": { "$ref": "#/$defs/identifier" },
+        "nets": {
+          "type": "array",
+          "items": { "type": "string", "pattern": "^[A-Za-z0-9_+\\-./]+$" }
+        }
+      }
+    },
+    "diffPairClass": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name"],
+      "properties": {
+        "name": { "$ref": "#/$defs/identifier" },
+        "pairs": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/identifier" }
+        }
+      }
+    },
+    "layerClass": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name"],
+      "properties": {
+        "name": { "$ref": "#/$defs/identifier" },
+        "layers": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/identifier" }
+        }
+      }
+    },
+    "identifier": {
+      "type": "string",
+      "pattern": "^[A-Za-z][A-Za-z0-9_]*$"
+    },
+    "scopeRef": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind"],
+      "properties": {
+        "kind": {
+          "type": "string",
+          "enum": ["all", "net", "net_class", "diff_pair", "diff_pair_class", "layer_class", "expression"]
+        },
+        "name": { "$ref": "#/$defs/identifier" },
+        "expression": { "type": "string", "minLength": 1 }
+      }
+    },
+    "scope": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "net_scope": {
+          "type": "string",
+          "enum": ["AnyNet", "SameNet", "DifferentNets"]
+        },
+        "layer_kind": { "type": "string", "enum": ["SameLayer"] },
+        "scope1": { "$ref": "#/$defs/scopeRef" },
+        "scope2": { "$ref": "#/$defs/scopeRef" }
+      }
+    },
+    "flags": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "selection": { "type": "boolean" },
+        "layer": { "type": "string", "minLength": 1 },
+        "locked": { "type": "boolean" },
+        "polygon_outline": { "type": "boolean" },
+        "user_routed": { "type": "boolean" },
+        "keepout": { "type": "boolean" },
+        "union_index": { "type": "integer", "minimum": 0 },
+        "defined_by_logical_document": { "type": "boolean" }
+      }
+    },
+    "layerWidth": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["min_width", "preferred_width", "max_width"],
+      "properties": {
+        "min_width": { "type": "number", "exclusiveMinimum": 0 },
+        "preferred_width": { "type": "number", "exclusiveMinimum": 0 },
+        "max_width": { "type": "number", "exclusiveMinimum": 0 }
+      }
+    },
+    "rule": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "name", "constraints"],
+      "properties": {
+        "kind": {
+          "type": "string",
+          "enum": ["Clearance", "Width", "DiffPairsRouting"]
+        },
+        "name": { "$ref": "#/$defs/identifier" },
+        "enabled": { "type": "boolean" },
+        "priority": { "type": "integer", "minimum": 1 },
+        "comment": { "type": "string" },
+        "unique_id": { "type": "string", "pattern": "^[A-Z]{8}$" },
+        "scope": { "$ref": "#/$defs/scope" },
+        "flags": { "$ref": "#/$defs/flags" },
+        "constraints": { "type": "object" }
+      }
+    }
+  }
+}

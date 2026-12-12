@@ -1,0 +1,32 @@
+{
+  "schema_version": "1.0.0",
+  "units": "mm",
+  "project_name": "Usb Power Front End",
+  "pcb_type": "mixed_signal",
+  "manufacturer": "JLCPCB",
+  "temperature_rise_c": 10,
+  "spacing_profile": "external_uncoated",
+  "copper_oz": 1,
+  "voltages": [
+    {
+      "name": "Mains_HV",
+      "kind": "mains_hv",
+      "volts": 230,
+      "waveform": "ac_rms",
+      "nets": ["L", "N"]
+    },
+    {
+      "name": "SELV_LV",
+      "kind": "selv",
+      "volts": 5,
+      "waveform": "dc",
+      "nets": ["VBUS"]
+    }
+  ],
+  "currents": [
+    { "net_class": "Mains_HighCurrent", "current_a": 2, "nets": ["L", "N"] }
+  ],
+  "interfaces": [
+    { "family": "usb2", "diff_pair_class": "usbdiff", "pairs": ["USB_DP"] }
+  ]
+}
