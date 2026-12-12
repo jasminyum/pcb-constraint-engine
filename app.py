@@ -1078,6 +1078,7 @@ def _update_knowledge_index(force: bool = False) -> None:
         report = KnowledgeBase(folder, ROOT / "chroma_db").update_index(
             st.session_state.get("gemini_api_key", ""),
             force=force,
+            on_status=_knowledge_notice,
         )
     except KnowledgeError as exc:
         st.session_state.knowledge_status = str(exc)
@@ -1263,6 +1264,11 @@ def _indexed_documents() -> None:
     st.caption("Indexed documents")
     for name, count in rows:
         st.caption(f"{name} — {count} passages")
+
+
+def _knowledge_notice(message: str) -> None:
+    st.session_state.knowledge_status = message
+    st.warning(message)
 
 
 def _clear_knowledge_index() -> None:

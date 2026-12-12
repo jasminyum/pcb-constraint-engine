@@ -23,9 +23,11 @@ TOP_K = 6
 PER_SOURCE = 2
 EMBED_MODEL = "gemini-embedding-001"
 EMBED_BATCH = 100
-_EMBED_ATTEMPTS = 6
-_MINUTE_PAUSE_S = 61.0
-_RETRY_SECONDS = re.compile(r"retry in ([0-9]+(?:\.[0-9]+)?)s", re.IGNORECASE)
+TOKEN_BUDGET = 25_000
+REQUEST_BUDGET = 100
+QUOTA_WAIT_S = 60.0
+QUOTA_WAIT_MESSAGE = "API minute quota is full. Waiting 60 seconds, then continuing..."
+_EMBED_ATTEMPTS = 8
 NO_RECORD = "No direct record of this topic was found in the uploaded documents."
 _SUPPORTED = {".pdf", ".md", ".txt"}
 
@@ -273,11 +275,19 @@ class KnowledgeBase:
             except KnowledgeError:
                 self.store = JsonStore(directory / "passages.json")
 
-    def update_index(self, api_key: str = "", force: bool = False) -> IndexReport:
+    def update_index(
+        self,
+        api_key: str = "",
+        force: bool = False,
+        on_status: Callable[[str], None] | None = None,
+    ) -> IndexReport:
+        """Index each file and store its vectors before the next file starts."""
         self.root.mkdir(parents=True, exist_ok=True)
         report = IndexReport()
         stored = {} if force else self.store.hashes()
-        embedder = self.embedder or (lambda texts: embed_passages(texts, api_key))
+        embedder = self.embedder or (
+            lambda texts: embed_passages(texts, api_key, on_status=on_status)
+        )
         for path in sorted(self.root.iterdir()):
             if not path.is_file() or path.suffix.lower() not in _SUPPORTED:
                 continue
@@ -591,12 +601,16 @@ def format_passages(passages: list[Passage]) -> str:
     return "\n\n".join(blocks)
 
 
-def embed_passages(texts: list[str], api_key: str) -> list[list[float]]:
+def embed_passages(
+    texts: list[str],
+    api_key: str,
+    on_status: Callable[[str], None] | None = None,
+) -> list[list[float]]:
     if not texts:
         return []
     if not api_key.strip():
         raise KnowledgeError("Enter a GEMINI_API_KEY to index documents.")
-    return _gemini_embeddings(texts, api_key.strip())
+    return _gemini_embeddings(texts, api_key.strip(), on_status=on_status)
 
 
 def _pdf_pages(path: Path) -> list[tuple[int, str]]:
@@ -611,7 +625,11 @@ def _pdf_pages(path: Path) -> list[tuple[int, str]]:
     return pages
 
 
-def _gemini_embeddings(texts: list[str], api_key: str) -> list[list[float]]:
+def _gemini_embeddings(
+    texts: list[str],
+    api_key: str,
+    on_status: Callable[[str], None] | None = None,
+) -> list[list[float]]:
     try:
         from google import genai
     except ImportError as exc:
@@ -622,48 +640,108 @@ def _gemini_embeddings(texts: list[str], api_key: str) -> list[list[float]]:
         response = client.models.embed_content(model=EMBED_MODEL, contents=batch)
         return _vectors(response)
 
-    return _embed_in_batches(texts, embed_batch, pause=time.sleep, attempts=_EMBED_ATTEMPTS)
+    return _embed_in_batches(
+        texts,
+        embed_batch,
+        pause=time.sleep,
+        attempts=_EMBED_ATTEMPTS,
+        on_status=on_status,
+    )
 
 
-def _embed_in_batches(texts: list[str], embed_batch, *, pause=None, attempts: int = 1) -> list[list[float]]:
+def _embed_in_batches(
+    texts: list[str],
+    embed_batch,
+    *,
+    pause=None,
+    attempts: int = 1,
+    on_status: Callable[[str], None] | None = None,
+) -> list[list[float]]:
     vectors: list[list[float]] = []
-    for start in range(0, len(texts), EMBED_BATCH):
-        batch = texts[start : start + EMBED_BATCH]
-        vectors.extend(_embed_with_retries(embed_batch, batch, attempts, pause))
-        if pause is not None and start + EMBED_BATCH < len(texts):
-            pause(_MINUTE_PAUSE_S * len(batch) / EMBED_BATCH)
+    budget = _MinuteBudget()
+    for batch in _iter_batches(texts):
+        _reserve_budget(budget, batch, pause)
+        vectors.extend(_embed_with_retries(embed_batch, batch, attempts, pause, on_status, budget))
     if len(vectors) != len(texts):
         raise KnowledgeError("Gemini returned a different number of embeddings than passages.")
     return vectors
 
 
-def _embed_with_retries(embed_batch, batch: list[str], attempts: int, pause) -> list[list[float]]:
+def _embed_with_retries(embed_batch, batch, attempts: int, pause, on_status, budget: "_MinuteBudget"):
     last: Exception | None = None
     for attempt in range(attempts):
         try:
-            return embed_batch(batch)
+            vectors = embed_batch(batch)
         except Exception as exc:
             last = exc
             if not _is_rate_limit(exc) or attempt + 1 == attempts:
                 if isinstance(exc, KnowledgeError):
                     raise
                 raise KnowledgeError(f"Gemini embedding failed: {exc}") from exc
+            if on_status is not None:
+                on_status(QUOTA_WAIT_MESSAGE)
             if pause is not None:
-                pause(_retry_delay_seconds(exc, attempt))
+                pause(QUOTA_WAIT_S)
+            budget.reset()
+            continue
+        budget.add(_batch_tokens(batch), len(batch))
+        return vectors
     raise KnowledgeError(f"Gemini embedding failed: {last}")
+
+
+def _iter_batches(texts: list[str]):
+    batch: list[str] = []
+    tokens = 0
+    for text in texts:
+        cost = _approx_tokens(text)
+        over_count = len(batch) >= EMBED_BATCH
+        over_tokens = tokens + cost > TOKEN_BUDGET
+        if batch and (over_count or over_tokens):
+            yield batch
+            batch = []
+            tokens = 0
+        batch.append(text)
+        tokens += cost
+    if batch:
+        yield batch
+
+
+def _reserve_budget(budget: "_MinuteBudget", batch: list[str], pause) -> None:
+    tokens = _batch_tokens(batch)
+    requests = len(batch)
+    if budget.tokens == 0 and budget.requests == 0:
+        return
+    if budget.tokens + tokens > TOKEN_BUDGET or budget.requests + requests > REQUEST_BUDGET:
+        if pause is not None:
+            pause(QUOTA_WAIT_S)
+        budget.reset()
+
+
+class _MinuteBudget:
+    def __init__(self) -> None:
+        self.tokens = 0
+        self.requests = 0
+
+    def add(self, tokens: int, requests: int) -> None:
+        self.tokens += tokens
+        self.requests += requests
+
+    def reset(self) -> None:
+        self.tokens = 0
+        self.requests = 0
+
+
+def _approx_tokens(text: str) -> int:
+    return max(1, len(text) // 4)
+
+
+def _batch_tokens(batch: list[str]) -> int:
+    return sum(_approx_tokens(text) for text in batch)
 
 
 def _is_rate_limit(exc: Exception) -> bool:
     text = str(exc)
     return "429" in text or "RESOURCE_EXHAUSTED" in text
-
-
-def _retry_delay_seconds(exc: Exception, attempt: int) -> float:
-    match = _RETRY_SECONDS.search(str(exc))
-    delay = float(match.group(1)) + 0.5 if match else 5.0
-    if attempt >= 1:
-        delay = max(delay, min(65.0, 15.0 * (attempt + 1)))
-    return min(70.0, delay)
 
 
 def _vectors(response) -> list[list[float]]:

@@ -11,10 +11,13 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
 from pcb_automation.rag import NO_RECORD, KnowledgeBase, MemoryStore, format_passages  # noqa: E402
+from pcb_automation.rag import KnowledgeError  # noqa: E402
 from pcb_automation.rag.knowledge_engine import (  # noqa: E402
     CHUNK_OVERLAP,
     CHUNK_SIZE,
     EMBED_BATCH,
+    QUOTA_WAIT_MESSAGE,
+    QUOTA_WAIT_S,
     _embed_in_batches,
     chunk_text,
     sha256_file,
@@ -37,6 +40,7 @@ class KnowledgeTests(unittest.TestCase):
 
     def test_rate_limit_waits_between_batches_and_retries(self) -> None:
         pauses: list[float] = []
+        notices: list[str] = []
         calls = {"n": 0}
 
         def embed(batch: list[str]) -> list[list[float]]:
@@ -51,10 +55,12 @@ class KnowledgeTests(unittest.TestCase):
             embed,
             pause=lambda seconds: pauses.append(seconds),
             attempts=3,
+            on_status=notices.append,
         )
         self.assertEqual(len(vectors), 150)
-        self.assertGreaterEqual(pauses[0], 2.3)
-        self.assertAlmostEqual(pauses[-1], 61.0)
+        self.assertEqual(pauses[0], QUOTA_WAIT_S)
+        self.assertEqual(pauses[-1], QUOTA_WAIT_S)
+        self.assertEqual(notices, [QUOTA_WAIT_MESSAGE])
 
     def test_chunks_overlap_by_about_150_characters(self) -> None:
         text = "abcde " * 300
@@ -85,6 +91,32 @@ class KnowledgeTests(unittest.TestCase):
             self.assertEqual(found[0].page, 1)
             self.assertIn("[Source: usb-note.txt, Page: 1]", format_passages(found))
             self.assertEqual(sha256_file(note), found[0].file_hash)
+
+    def test_a_later_file_failure_keeps_the_saved_file(self) -> None:
+        def embed(texts: list[str]) -> list[list[float]]:
+            if any("STOP" in item for item in texts):
+                raise KnowledgeError("quota")
+            return [[1.0] for _ in texts]
+
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "a-note.txt").write_text("Keep the ground plane continuous.", encoding="utf-8")
+            (root / "b-note.txt").write_text("STOP this file.", encoding="utf-8")
+            base = KnowledgeBase(root, store=MemoryStore(), embedder=embed)
+            with self.assertRaises(KnowledgeError):
+                base.update_index()
+            stored = {name for name, _count in base.inventory()}
+            self.assertEqual(stored, {"a-note.txt"})
+
+    def test_token_budget_waits_before_the_next_batch(self) -> None:
+        pauses: list[float] = []
+
+        def embed(batch: list[str]) -> list[list[float]]:
+            return [[1.0] for _ in batch]
+
+        texts = ["x" * 40_000, "y" * 40_000, "z" * 40_000]
+        _embed_in_batches(texts, embed, pause=lambda seconds: pauses.append(seconds))
+        self.assertEqual(pauses, [QUOTA_WAIT_S])
 
     def test_missing_record_sentence_is_stable(self) -> None:
         self.assertIn("uploaded documents", NO_RECORD)
