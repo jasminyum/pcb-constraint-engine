@@ -8,7 +8,7 @@ An engineering-grade **pre-layout constraint generator, stackup advisor, and cit
 
 Unlike general-purpose AI wrappers, this platform enforces a strict separation between **deterministic physics/standards** and **LLM-assisted documentation**:
 
-1. **Zero-Hallucination Rule Engine (`src/pcb_automation/engine/`):**
+1. **Zero-Hallucination Rule Engine Probability (`src/pcb_automation/engine/`):**
    - **Clearance & Creepage:** Evaluates functional spacing per **IPC-2221C Table 6-1 (B2)** and compares Mains-to-SELV boundaries against **IEC 62368-1** (Pollution Degree 2, Overvoltage Category II) without conflating functional gaps with shock-protection distances.
    - **Thermal & Current Capacity:** Calculates outer/inner trace widths per **IPC-2221 Section 6.2**, flagging traces exceeding practical inner-layer routing limits (`> 2.5 mm`) or chart boundaries (`> 400 mil`).
    - **Controlled Impedance:** Computes differential pair geometry per **IPC-2141A** anchored strictly to published manufacturer stackup presets (e.g., JLCPCB `JLC04161H-7628`).
